@@ -15,7 +15,7 @@ jobs:
   # A fix made on the release branch is a new commit and gets its own candidate.
   candidate:
     if: github.ref_type == 'branch'
-    uses: Tests-before-POC/platform-workflows/.github/workflows/service-ci.yml@v2
+    uses: Tests-before-POC/platform-workflows/.github/workflows/service-ci.yml@v3
     with: { publish: true }
     permissions:
       contents: read
@@ -27,7 +27,7 @@ jobs:
 
   to-uat:
     needs: candidate
-    uses: Tests-before-POC/platform-workflows/.github/workflows/service-promote.yml@v2
+    uses: Tests-before-POC/platform-workflows/.github/workflows/service-promote.yml@v3
     with: { target-env: uat, commit: "${{ github.sha }}" }
     secrets:
       PROMOTER_PRIVATE_KEY: ${{ secrets.PROMOTER_PRIVATE_KEY }}
@@ -56,7 +56,7 @@ jobs:
 
   to-prod:
     needs: verify-tag
-    uses: Tests-before-POC/platform-workflows/.github/workflows/service-promote.yml@v2
+    uses: Tests-before-POC/platform-workflows/.github/workflows/service-promote.yml@v3
     with: { target-env: prod, commit: "${{ needs.verify-tag.outputs.commit }}" }
     secrets:
       PROMOTER_PRIVATE_KEY: ${{ secrets.PROMOTER_PRIVATE_KEY }}

@@ -1,0 +1,11 @@
+{
+  "team": "team-c",
+  "application": "notes",
+  "repository": "new-repo-teamc",
+  "images": "notes-container",
+  "services": [
+    { "name": "web", "path": "web", "type": "node", "memory": "128Mi", "live": "/healthz", "ready": "/healthz",
+      "env": { "ENVIRONMENT": "{{ .Values.environment }}", "NOTES_URL": "http://notes-service:8080" } },
+    { "name": "notes-service", "path": "notes-service", "type": "java", "database": "notes" }
+  ]
+}

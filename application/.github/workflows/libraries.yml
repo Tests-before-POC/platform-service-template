@@ -10,6 +10,6 @@ permissions:
 
 jobs:
   list:
-    uses: Tests-before-POC/platform-workflows/.github/workflows/library-list.yml@v2
+    uses: Tests-before-POC/platform-workflows/.github/workflows/library-list.yml@v3
     permissions:
       contents: write
