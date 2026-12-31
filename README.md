@@ -7,7 +7,7 @@ Creates the configuration repository of a team and the code repository of every 
 | `application/` | Repository with source code: pipeline, Dependabot, branch model |
 | `configuration/` | Repository of a team, read by Argo CD: standard chart, checks, owners |
 | `configuration-application/` | Folder of one application in that repository: settings per environment |
-| `settings/` | Branch rules set on GitHub |
+| `settings/` | Branch rules set on GitHub. Changes of production, the chart and the checks need the approval of the team `platform-owners` |
 | `applications/` | One description per application |
 
 ## New team, once

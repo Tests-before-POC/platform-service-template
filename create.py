@@ -16,6 +16,7 @@ import tempfile
 HERE = pathlib.Path(__file__).parent
 CHART = HERE.parent / "platform-workflows" / "chart"
 ORG = "Tests-before-POC"
+OWNERS = "platform-owners"  # team that approves changes of production
 JAVA = {"memory": "384Mi", "live": "/actuator/health/liveness", "ready": "/actuator/health/readiness"}
 
 
@@ -130,7 +131,11 @@ def create(folder, repo, about, message):
 
 def rules(full, *names):
     for r in names:
-        gh("api", "-X", "POST", f"repos/{full}/rulesets", "--input", "-", "--silent", body=json.loads((HERE / f"settings/{r}.json").read_text()))
+        text = (HERE / f"settings/{r}.json").read_text()
+        if "@OWNERS@" in text:
+            gh("api", "-X", "PUT", f"orgs/{ORG}/teams/{OWNERS}/repos/{full}", "-f", "permission=push", "--silent")
+            text = text.replace('"@OWNERS@"', gh("api", f"orgs/{ORG}/teams/{OWNERS}", "--jq", ".id"))
+        gh("api", "-X", "POST", f"repos/{full}/rulesets", "--input", "-", "--silent", body=json.loads(text))
     print(f"https://github.com/{full}")
 
 
@@ -140,7 +145,7 @@ def publish_team(team, folder):
 
 def publish_code(app, folder):
     client = gh("variable", "get", "PROMOTER_CLIENT_ID", "-R", f"{ORG}/platform-infrastructure")
-    full = create(folder, app["repository"], f"Source code: {app['application']} ({app['team']})", f"{app['application'].upper()}-1 Initial version from the platform template")
+    full = create(folder, app["repository"], f"Source code: {app['application']} ({app['team']})", f"{app['application'].upper()}-1 Initial version from the platform template [skip ci]")
     gh("api", "-X", "PUT", f"repos/{full}/automated-security-fixes", "--silent")
     gh("variable", "set", "PROMOTER_CLIENT_ID", "-R", full, "--body", client)
     for env in ("test", "uat", "prod"):
