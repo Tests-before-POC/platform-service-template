@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   check:
-    uses: Tests-before-POC/platform-workflows/.github/workflows/config-check.yml@v2
+    uses: Tests-before-POC/platform-workflows/.github/workflows/config-check.yml@v3
     permissions:
       contents: read
       packages: read

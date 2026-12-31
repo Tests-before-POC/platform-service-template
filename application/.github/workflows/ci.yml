@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: Tests-before-POC/platform-workflows/.github/workflows/service-ci.yml@v2
+    uses: Tests-before-POC/platform-workflows/.github/workflows/service-ci.yml@v3
     with:
       publish: ${{ github.event_name == 'push' }}
     permissions:
@@ -28,7 +28,7 @@ jobs:
   to-test:
     if: github.event_name == 'push'
     needs: ci
-    uses: Tests-before-POC/platform-workflows/.github/workflows/service-promote.yml@v2
+    uses: Tests-before-POC/platform-workflows/.github/workflows/service-promote.yml@v3
     with: { target-env: test, commit: "${{ github.sha }}", auto-merge: true }
     secrets:
       PROMOTER_PRIVATE_KEY: ${{ secrets.PROMOTER_PRIVATE_KEY }}

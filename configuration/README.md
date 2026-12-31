@@ -1,9 +1,12 @@
 # @CONFIG@
 
-What runs on TEST, UAT and PROD for `@APP@`, owned by `@TEAM@`. Argo CD pulls it from `main`.
+What runs on TEST, UAT and PROD for all applications of `@TEAM@`. Argo CD pulls it from `main`. One folder is one application.
 
 | File | Who changes it |
 |---|---|
-| `envs/<env>/image.yaml` | The pipeline, through a pull request |
-| `base/values.yaml`, `envs/<env>/values.yaml` | The team: number of pods, memory, settings |
-| `chart/` | Nobody here. It is a copy of the platform standard and the check compares it |
+| `<application>/envs/<env>/image.yaml` | The pipeline, through a pull request. PROD needs the approval of `platform-owners` |
+| `<application>/base/values.yaml`, `<application>/envs/<env>/values.yaml` | The team: number of pods, memory, settings |
+| `<application>/platform.json` | `platform-owners`: which images and which code repository are allowed |
+| `chart/` | `platform-owners`. It is a copy of the standard and the check compares it |
+
+Going back to an earlier version: revert the pull request that brought the new one.
