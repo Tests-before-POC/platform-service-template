@@ -1,0 +1,39 @@
+name: ci
+on:
+  pull_request:
+    branches: [develop, "release/**", main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}
+
+jobs:
+  ci:
+    uses: Tests-before-POC/platform-workflows/.github/workflows/service-ci.yml@v2
+    with:
+      publish: ${{ github.event_name == 'push' }}
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+      attestations: write
+      security-events: write
+
+  to-test:
+    if: github.event_name == 'push'
+    needs: ci
+    uses: Tests-before-POC/platform-workflows/.github/workflows/service-promote.yml@v2
+    with: { target-env: test, commit: "${{ github.sha }}", auto-merge: true }
+    secrets:
+      PROMOTER_PRIVATE_KEY: ${{ secrets.PROMOTER_PRIVATE_KEY }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: read

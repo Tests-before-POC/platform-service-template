@@ -1,0 +1,14 @@
+{
+  "team": "team-b",
+  "application": "ideas",
+  "repository": "demo-ideas-app",
+  "configuration": "demo-ideas-config",
+  "images": "ideas-container",
+  "services": [
+    { "name": "ui", "path": "ui", "type": "node", "memory": "128Mi", "live": "/healthz", "ready": "/healthz",
+      "env": { "ENVIRONMENT": "{{ .Values.environment }}", "IDEAS_URL": "http://ideas-service:8080", "VOTES_URL": "http://votes-service:8080" } },
+    { "name": "ideas-service", "path": "ideas-service", "type": "java", "database": "ideas" },
+    { "name": "votes-service", "path": "votes-service", "type": "java", "database": "votes",
+      "env": { "IDEAS_URL": "http://ideas-service:8080" } }
+  ]
+}

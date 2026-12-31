@@ -1,0 +1,32 @@
+name: check
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: platform-service-template, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: Tests-before-POC/platform-workflows, ref: v2, path: platform-workflows, persist-credentials: false }
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v3.22.2 }
+      - name: Create every application from the template and check the result
+        run: |
+          cd platform-service-template
+          for f in applications/*.json; do
+            python create.py "$f"; N=$(basename "$f" .json); APP=$(jq -r .repository "$f"); CONFIG=$(jq -r .configuration "$f")
+            ! grep -rnE '@(REPO|CONFIG|APP|TEAM)@' "out/$N"
+            git init -q "out/$N/$APP"
+            docker run --rm -v "$PWD/out/$N/$APP:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -shellcheck= -pyflakes=
+            jq '{commit: "x", images: (.services | map({(.name): "example"}) | add)}' "$f" > image.json
+            helm template x "out/$N/$CONFIG/chart" -f "out/$N/$CONFIG/base/values.yaml" -f "out/$N/$CONFIG/envs/test/values.yaml" -f image.json > /dev/null
+          done

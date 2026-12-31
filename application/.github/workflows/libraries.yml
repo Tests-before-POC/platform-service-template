@@ -1,0 +1,15 @@
+name: libraries
+on:
+  push:
+    branches: [develop]
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    uses: Tests-before-POC/platform-workflows/.github/workflows/library-list.yml@v2
+    permissions:
+      contents: write
