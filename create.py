@@ -3,7 +3,8 @@
 create.py team-c                       configuration repository of a team, once
 create.py applications/notes.json      code repository, and a folder in the configuration repository of the team
 Both only write files to out/. With --publish they also work on GitHub: new repositories get their rules, a change
-in an existing configuration repository becomes a pull request. A code repository that is not empty is never touched.
+in an existing configuration repository becomes a pull request. A code repository with somebody's work is never touched.
+Stopped half way? Run the same command again, it adds only what is missing.
 """
 import json
 import pathlib
@@ -12,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = pathlib.Path(__file__).parent
 CHART = HERE.parent / "platform-workflows" / "chart"
@@ -88,11 +90,18 @@ def render_folder(app, target):
     write(target / "base/values.yaml", values(app))
 
 
-def gh(*args, body=None):
-    r = subprocess.run(["gh", *args], input=json.dumps(body) if body is not None else None, capture_output=True, text=True, encoding="utf-8")
-    if r.returncode:
-        raise SystemExit(f"gh {' '.join(args[:4])}: {r.stderr or r.stdout}")
-    return r.stdout.strip()
+def gh(*args, body=None, missing=None):
+    """missing: the answer when GitHub says that there is no such thing."""
+    for _ in range(4):
+        r = subprocess.run(["gh", *args], input=json.dumps(body) if body is not None else None, capture_output=True, text=True, encoding="utf-8")
+        if not r.returncode:
+            return r.stdout.strip()
+        if missing is not None and "HTTP 404" in r.stderr:
+            return missing
+        if "dial tcp" not in r.stderr:
+            break
+        time.sleep(3)  # the connection was never made, so nothing can happen twice
+    raise SystemExit(f"gh {' '.join(args[:4])}: {r.stderr or r.stdout}")
 
 
 def git(folder, *args):
@@ -107,7 +116,7 @@ def commit(folder, message):
 
 
 def exists(repo):
-    return subprocess.run(["gh", "api", f"repos/{ORG}/{repo}", "--silent"], capture_output=True).returncode == 0
+    return gh("api", f"repos/{ORG}/{repo}", "--jq", ".name", missing="") != ""
 
 
 def create(folder, repo, about, message):
@@ -115,12 +124,16 @@ def create(folder, repo, about, message):
     full = f"{ORG}/{repo}"
     if not exists(repo):
         gh("repo", "create", full, "--public", "--description", about)
-    elif gh("repo", "view", full, "--json", "isEmpty", "--jq", ".isEmpty") != "true":
+    empty = gh("repo", "view", full, "--json", "isEmpty", "--jq", ".isEmpty") == "true"
+    if not empty and gh("api", f"repos/{full}/commits", "--jq", ".[].commit.message").splitlines() != [message]:
         raise SystemExit(f"{full} is not empty, nothing was changed")
-    git(folder, "init", "-q", "-b", "main")
-    commit(folder, message)
-    git(folder, "remote", "add", "origin", f"https://github.com/{full}.git")
-    git(folder, "push", "-q", "-u", "origin", "main")
+    if empty:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            clone = pathlib.Path(t, repo)
+            shutil.copytree(folder, clone, ignore=shutil.ignore_patterns(".git"))
+            git(clone, "init", "-q", "-b", "main")
+            commit(clone, message)
+            git(clone, "push", "-q", f"https://github.com/{full}.git", "main")
     gh("api", "-X", "PATCH", f"repos/{full}", "--input", "-", "--silent", body={
         "description": about, "delete_branch_on_merge": True, "allow_auto_merge": True,
         "security_and_analysis": {"secret_scanning": {"status": "enabled"}, "secret_scanning_push_protection": {"status": "enabled"}}})
@@ -130,12 +143,15 @@ def create(folder, repo, about, message):
 
 
 def rules(full, *names):
+    there = gh("api", f"repos/{full}/rulesets", "--jq", ".[].name").splitlines()
     for r in names:
         text = (HERE / f"settings/{r}.json").read_text()
         if "@OWNERS@" in text:
             gh("api", "-X", "PUT", f"orgs/{ORG}/teams/{OWNERS}/repos/{full}", "-f", "permission=push", "--silent")
             text = text.replace('"@OWNERS@"', gh("api", f"orgs/{ORG}/teams/{OWNERS}", "--jq", ".id"))
-        gh("api", "-X", "POST", f"repos/{full}/rulesets", "--input", "-", "--silent", body=json.loads(text))
+        rule = json.loads(text)
+        if rule["name"] not in there:
+            gh("api", "-X", "POST", f"repos/{full}/rulesets", "--input", "-", "--silent", body=rule)
     print(f"https://github.com/{full}")
 
 
@@ -151,8 +167,8 @@ def publish_code(app, folder):
     for env in ("test", "uat", "prod"):
         gh("api", "-X", "PUT", f"repos/{full}/environments/{env}", "--input", "-", "--silent",
            body={"reviewers": [{"type": "User", "id": UID}]} if env == "prod" else {})
-    git(folder, "switch", "-qc", "develop")
-    git(folder, "push", "-q", "-u", "origin", "develop")
+    if "develop" not in gh("api", f"repos/{full}/branches", "--jq", ".[].name").splitlines():
+        gh("api", f"repos/{full}/git/refs", "--silent", "-f", "ref=refs/heads/develop", "-f", "sha=" + gh("api", f"repos/{full}/commits/main", "--jq", ".sha"))
     gh("repo", "edit", full, "--default-branch", "develop")
     rules(full, *(f"gitflow-service-{r}" for r in ("develop", "main", "release", "tags")))
 
@@ -166,11 +182,13 @@ def publish_folder(app):
             print(f"{config} already has {name}")
             return
         branch, title = f"feature/{name.upper()}-1-add-{name}", f"{name.upper()}-1 Add {name}"
-        git(clone, "switch", "-qc", branch)
-        render_folder(app, clone / name)
-        commit(clone, title)
-        git(clone, "push", "-q", "-u", "origin", branch)
-        print(gh("pr", "create", "-R", f"{ORG}/{config}", "--base", "main", "--head", branch, "--title", title, "--body", f"Settings of `{name}` from the platform template."))
+        if not gh("api", f"repos/{ORG}/{config}/git/matching-refs/heads/{branch}", "--jq", ".[].ref"):
+            git(clone, "switch", "-qc", branch)
+            render_folder(app, clone / name)
+            commit(clone, title)
+            git(clone, "push", "-q", "origin", branch)
+        print(gh("pr", "list", "-R", f"{ORG}/{config}", "--head", branch, "--json", "url", "--jq", ".[].url") or gh(
+            "pr", "create", "-R", f"{ORG}/{config}", "--base", "main", "--head", branch, "--title", title, "--body", f"Settings of `{name}` from the platform template."))
 
 
 if __name__ == "__main__":
