@@ -1,4 +1,4 @@
-# TEST and UAT need no owner, so the pipeline and the team stay fast. These files need the approval of an owner.
+# TEST and UAT need no owner, so the pipeline and the team stay fast. GitHub asks an owner to review these files.
 /.github/ @kk447447
 /CODEOWNERS @kk447447
 /chart/ @kk447447

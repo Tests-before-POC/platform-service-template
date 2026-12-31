@@ -4,7 +4,7 @@ What runs on TEST, UAT and PROD for all applications of `@TEAM@`. Argo CD pulls 
 
 | File | Who changes it |
 |---|---|
-| `<application>/envs/<env>/image.yaml` | The pipeline, through a pull request. PROD needs the approval of an owner |
+| `<application>/envs/<env>/image.yaml` | The pipeline, through a pull request. PROD is reviewed by an owner |
 | `<application>/base/values.yaml`, `<application>/envs/<env>/values.yaml` | The team: number of pods, memory, settings |
 | `<application>/platform.json` | The platform: which images and which code repository are allowed |
 | `chart/` | The platform. It is a copy of the standard and the check compares it |
